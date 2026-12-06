@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - name: Install CMake
+        run: sudo apt-get update && sudo apt-get install -y cmake
+      - name: Rust tests
+        working-directory: rust
+        run: cargo test --release
+      - name: Build CLI
+        working-directory: rust
+        run: cargo build --release
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Python dependencies
+        run: pip install -r requirements.txt
+      - name: Cross-check Rust vs Python
+        run: pytest -q python/tests

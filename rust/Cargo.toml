@@ -1,0 +1,21 @@
+[package]
+name = "pricing_opt"
+version = "0.1.0"
+edition = "2024"
+description = "Scenario-based price optimisation under a WPI window: exact MILP (HiGHS), memetic algorithm and Monte Carlo robustness"
+license = "MIT"
+authors = ["Leonardo Orozco"]
+
+[profile.release]
+lto = "thin"
+
+[dependencies]
+anyhow = "1.0.105"
+clap = { version = "4.6.10", features = ["derive"] }
+csv = "1.4.0"
+highs = "2.4.0"
+rand = "0.8"
+rand_chacha = "0.3"
+rand_distr = "0.4"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"

@@ -1,0 +1,64 @@
+name: Benchmarks
+
+# Manual only: the Python memetic runs take ~10 min. Python and Rust are measured on the same runner,
+# with the same targets, seeds and generations, so the speed-up compares like with like.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TARGETS: "0,1,2,3,4,5,6,7"
+  SEEDS: "3"
+  GENERATIONS: "100"
+
+jobs:
+  test:   # same job id as ci.yml so rust-cache reuses its compiled HiGHS
+    name: benchmarks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - name: Install CMake
+        run: sudo apt-get update && sudo apt-get install -y cmake
+      - name: Build CLI
+        working-directory: rust
+        run: cargo build --release
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Python dependencies
+        run: pip install -r requirements.txt
+      - name: Record runner hardware
+        run: |
+          {
+            echo "Measured on a GitHub Actions runner on $(date -u '+%Y-%m-%d %H:%M UTC'), targets $TARGETS, $SEEDS seeds, $GENERATIONS generations."
+            echo ""
+            echo "| Runner | |"
+            echo "|---|---|"
+            echo "| CPU | $(lscpu | sed -n 's/^Model name: *//p') |"
+            echo "| Cores | $(nproc) |"
+            echo "| OS | $(. /etc/os-release && echo "$PRETTY_NAME"), kernel $(uname -r) |"
+            echo "| Rust | $(rustc --version) |"
+            echo "| Python | $(python --version 2>&1), NumPy $(python -c 'import numpy; print(numpy.__version__)'), SciPy $(python -c 'import scipy; print(scipy.__version__)') |"
+          } > benchmarks/ENVIRONMENT.md
+          cat benchmarks/ENVIRONMENT.md
+      - name: Python reference
+        run: python python/run_reference.py --data data/synthetic --out benchmarks/python_reference.json --targets "$TARGETS" --seeds "$SEEDS" --generations "$GENERATIONS"
+      - name: Rust report
+        run: ./rust/target/release/pricing_opt --data data/synthetic report --targets "$TARGETS" --seeds "$SEEDS" --generations "$GENERATIONS" > benchmarks/rust_report.json
+      - name: Build RESULTS.md
+        run: python benchmarks/compare.py
+      - uses: actions/upload-artifact@v6
+        with:
+          name: benchmarks
+          path: |
+            benchmarks/ENVIRONMENT.md
+            benchmarks/python_reference.json
+            benchmarks/rust_report.json
+            benchmarks/RESULTS.md

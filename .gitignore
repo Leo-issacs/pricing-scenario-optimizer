@@ -1,0 +1,9 @@
+rust/target/
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.DS_Store
+# never commit the partner's original data
+data/original/
+*.xlsx
